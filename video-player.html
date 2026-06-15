@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Video Player</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Space+Grotesk:wght@500;700&display=swap');
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0d0f14;
+      --surface:   #161a22;
+      --card:      #1c2130;
+      --border:    #2a3145;
+      --accent:    #4f8ef7;
+      --accent2:   #7c3aed;
+      --text:      #e8eaf0;
+      --muted:     #7a8299;
+      --active-bg: #1e2d4a;
+      --radius:    12px;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Header ── */
+    header {
+      padding: 20px 32px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--surface);
+    }
+    header .logo {
+      width: 36px; height: 36px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px;
+    }
+    header h1 {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    header span {
+      margin-left: auto;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    /* ── Layout ── */
+    .layout {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    /* ── Sidebar ── */
+    .sidebar {
+      width: 300px;
+      flex-shrink: 0;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+    }
+    .sidebar-header {
+      padding: 18px 20px 12px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+    }
+    .clip-list { padding: 10px; }
+    .clip-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: var(--radius);
+      cursor: pointer;
+      transition: background 0.15s;
+      border: 1px solid transparent;
+      margin-bottom: 4px;
+    }
+    .clip-item:hover { background: var(--card); }
+    .clip-item.active {
+      background: var(--active-bg);
+      border-color: var(--accent);
+    }
+    .clip-num {
+      width: 28px; height: 28px;
+      border-radius: 6px;
+      background: var(--card);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+    .clip-item.active .clip-num {
+      background: var(--accent);
+      color: #fff;
+    }
+    .clip-info { flex: 1; min-width: 0; }
+    .clip-title {
+      font-size: 0.85rem;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .clip-sub {
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .clip-play-icon {
+      font-size: 0.8rem;
+      color: var(--accent);
+      opacity: 0;
+    }
+    .clip-item.active .clip-play-icon { opacity: 1; }
+
+    /* ── Main ── */
+    .main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      padding: 28px;
+      gap: 20px;
+    }
+
+    /* ── Video Box ── */
+    .video-wrap {
+      background: #000;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+      position: relative;
+    }
+
+    /* Google Drive iframe player */
+    .video-wrap iframe {
+      width: 100%;
+      aspect-ratio: 16/9;
+      display: block;
+      border: none;
+    }
+
+    /* fallback notice */
+    .fallback-notice {
+      display: none;
+      position: absolute;
+      inset: 0;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 14px;
+      background: #0a0c12;
+      text-align: center;
+      padding: 24px;
+    }
+    .fallback-notice.show { display: flex; }
+    .fallback-notice p { color: var(--muted); font-size: 0.9rem; max-width: 340px; line-height: 1.6; }
+    .fallback-notice a {
+      color: var(--accent);
+      background: var(--active-bg);
+      border: 1px solid var(--accent);
+      padding: 10px 22px;
+      border-radius: 8px;
+      text-decoration: none;
+      font-size: 0.85rem;
+      font-weight: 500;
+      transition: background 0.15s;
+    }
+    .fallback-notice a:hover { background: #26406e; }
+
+    /* ── Info bar ── */
+    .info-bar {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .now-playing {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 1.1rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      flex: 1;
+    }
+    .badge {
+      font-size: 0.7rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 4px 10px;
+      border-radius: 20px;
+      background: var(--active-bg);
+      color: var(--accent);
+      border: 1px solid var(--accent);
+    }
+
+    /* ── Nav buttons ── */
+    .nav-row {
+      display: flex;
+      gap: 10px;
+    }
+    .nav-btn {
+      display: flex; align-items: center; gap: 7px;
+      padding: 9px 18px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      font-size: 0.83rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s;
+      font-family: 'Inter', sans-serif;
+    }
+    .nav-btn:hover:not(:disabled) {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--active-bg);
+    }
+    .nav-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    .nav-btn.primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border: none;
+      color: #fff;
+      font-weight: 600;
+    }
+    .nav-btn.primary:hover { opacity: 0.88; }
+
+    /* ── Progress dots ── */
+    .progress-dots {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--border);
+      transition: all 0.2s;
+      cursor: pointer;
+    }
+    .dot.done { background: var(--accent2); }
+    .dot.active { background: var(--accent); width: 22px; border-radius: 4px; }
+
+    /* ── Open in Drive link ── */
+    .open-drive {
+      margin-left: auto;
+      font-size: 0.78rem;
+      color: var(--muted);
+      text-decoration: none;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      transition: color 0.15s;
+    }
+    .open-drive:hover { color: var(--accent); }
+
+    /* ── Responsive ── */
+    @media (max-width: 700px) {
+      .layout { flex-direction: column; }
+      .sidebar { width: 100%; border-right: none; border-bottom: 1px solid var(--border); max-height: 220px; }
+      .main { padding: 16px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">▶</div>
+  <h1>Video Player</h1>
+  <span id="clip-counter">Clip 1 of 6</span>
+</header>
+
+<div class="layout">
+
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-header">All Clips</div>
+    <div class="clip-list" id="clip-list"></div>
+  </aside>
+
+  <!-- Main -->
+  <main class="main">
+
+    <!-- Video -->
+    <div class="video-wrap" id="video-wrap">
+      <iframe
+        id="gd-player"
+        allowfullscreen
+        allow="autoplay"
+        sandbox="allow-same-origin allow-scripts allow-popups allow-forms"
+      ></iframe>
+      <div class="fallback-notice" id="fallback">
+        <p>⚠️ Google Drive may be blocking inline playback. Click below to open the video directly.</p>
+        <a id="fallback-link" href="#" target="_blank">▶ Open Video in Google Drive</a>
+      </div>
+    </div>
+
+    <!-- Info -->
+    <div class="info-bar">
+      <div class="now-playing" id="now-playing">Clip 1</div>
+      <div class="badge" id="clip-badge">1 / 6</div>
+    </div>
+
+    <!-- Progress + Nav -->
+    <div style="display:flex; align-items:center; gap:16px; flex-wrap:wrap;">
+      <div class="progress-dots" id="progress-dots"></div>
+
+    </div>
+
+    <div class="nav-row">
+      <button class="nav-btn" id="btn-prev" onclick="changeClip(current - 1)">← Previous</button>
+      <button class="nav-btn primary" id="btn-next" onclick="changeClip(current + 1)">Next →</button>
+    </div>
+
+  </main>
+</div>
+
+<script>
+  const clips = [
+    { title: "Clip 1", id: "1Z5NY9f_lbmdyAk12BnJgebwt7oHqjlhe" },
+    { title: "Clip 2", id: "1p-mahYIuDWvaFtaMVQaUmQMKyyaQnTeW" },
+    { title: "Clip 3", id: "1lRwLO_Wr4yTwVO3mAoJdqr4SkIFn0q5a" },
+    { title: "Clip 4", id: "1pM-nD1LxN-sg-8uHud8Nfz-Sh-9Dd3mq" },
+    { title: "Clip 5", id: "1eVIZ7pm_0S7pJcRC25iFAfILwV7mDYEp" },
+    { title: "Clip 6", id: "1U84z0UTAGWKV6HNOi3HREf9ZU5uo5zVJ" },
+  ];
+
+  let current = 0;
+  const watched = new Set();
+
+  function driveEmbed(id) {
+    return `https://drive.google.com/file/d/${id}/preview`;
+  }
+  function driveView(id) {
+    return `https://drive.google.com/file/d/${id}/view`;
+  }
+
+  // Build sidebar
+  const list = document.getElementById('clip-list');
+  clips.forEach((c, i) => {
+    const el = document.createElement('div');
+    el.className = 'clip-item' + (i === 0 ? ' active' : '');
+    el.id = 'item-' + i;
+    el.onclick = () => changeClip(i);
+    el.innerHTML = `
+      <div class="clip-num">${i + 1}</div>
+      <div class="clip-info">
+        <div class="clip-title">${c.title}</div>
+        <div class="clip-sub"></div>
+      </div>
+      <span class="clip-play-icon">▶</span>
+    `;
+    list.appendChild(el);
+  });
+
+  // Build dots
+  const dotsEl = document.getElementById('progress-dots');
+  clips.forEach((_, i) => {
+    const d = document.createElement('div');
+    d.className = 'dot' + (i === 0 ? ' active' : '');
+    d.id = 'dot-' + i;
+    d.onclick = () => changeClip(i);
+    dotsEl.appendChild(d);
+  });
+
+  function changeClip(idx) {
+    if (idx < 0 || idx >= clips.length) return;
+    watched.add(current);
+
+    // update old
+    document.getElementById('item-' + current).classList.remove('active');
+    const oldDot = document.getElementById('dot-' + current);
+    oldDot.classList.remove('active');
+    oldDot.classList.add('done');
+
+    current = idx;
+
+    // update new
+    document.getElementById('item-' + current).classList.add('active');
+    const newDot = document.getElementById('dot-' + current);
+    newDot.classList.remove('done');
+    newDot.classList.add('active');
+
+    const clip = clips[current];
+    document.getElementById('gd-player').src = driveEmbed(clip.id);
+    document.getElementById('now-playing').textContent = clip.title;
+    document.getElementById('clip-badge').textContent = `${current + 1} / ${clips.length}`;
+    document.getElementById('clip-counter').textContent = `Clip ${current + 1} of ${clips.length}`;
+    document.getElementById('fallback-link').href = driveView(clip.id);
+    document.getElementById('fallback').classList.remove('show');
+
+    document.getElementById('btn-prev').disabled = current === 0;
+    document.getElementById('btn-next').disabled = current === clips.length - 1;
+    document.getElementById('btn-next').textContent = current === clips.length - 1 ? '✓ All Done' : 'Next →';
+  }
+
+  // Init
+  changeClip(0);
+</script>
+</body>
+</html>
